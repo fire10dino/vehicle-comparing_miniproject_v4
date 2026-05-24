@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Vehicle Base Comparator V4</title>
+
+<style>
+
+*{
+    box-sizing:border-box;
+    font-family:Arial, sans-serif;
+}
+
+body{
+    margin:0;
+    padding:30px;
+    background:#121212;
+    color:white;
+}
+
+h1{
+    text-align:center;
+    margin-bottom:30px;
+}
+
+.container{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:20px;
+}
+
+.inputBox{
+    background:#1e1e1e;
+    border:1px solid #333;
+    border-radius:12px;
+    padding:20px;
+}
+
+textarea{
+    width:100%;
+    height:350px;
+    resize:vertical;
+    border:none;
+    border-radius:8px;
+    padding:12px;
+    background:#2b2b2b;
+    color:white;
+    font-size:14px;
+}
+
+button{
+    width:100%;
+    margin-top:25px;
+    padding:15px;
+    border:none;
+    border-radius:10px;
+    background:#4f8cff;
+    color:white;
+    font-size:16px;
+    cursor:pointer;
+    transition:0.2s;
+}
+
+button:hover{
+    background:#3c73db;
+}
+
+.results{
+    margin-top:35px;
+    background:#1e1e1e;
+    border:1px solid #333;
+    border-radius:12px;
+    padding:20px;
+    overflow-x:auto;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+}
+
+th{
+    background:#2b2b2b;
+    padding:14px;
+    border:1px solid #444;
+}
+
+td{
+    padding:12px;
+    border:1px solid #444;
+    vertical-align:top;
+}
+
+.match{
+    background:#183222;
+}
+
+.nomatch{
+    background:#3a1d1d;
+}
+
+.empty{
+    color:#999;
+    font-style:italic;
+}
+
+@media(max-width:900px){
+
+    .container{
+        grid-template-columns:1fr;
+    }
+
+}
+
+</style>
+</head>
+
+<body>
+
+<h1>Vehicle Base Comparator V4</h1>
+
+<div class="container">
+
+    <div class="inputBox">
+        <h2>Vehicle 1</h2>
+
+        <textarea id="vehicle1" placeholder="Supported formats:
+
+prefix-base-suffix
+base-suffix
+base"></textarea>
+    </div>
+
+    <div class="inputBox">
+        <h2>Vehicle 2</h2>
+
+        <textarea id="vehicle2" placeholder="Supported formats:
+
+prefix-base-suffix
+base-suffix
+base"></textarea>
+    </div>
+
+</div>
+
+<button onclick="compareVehicles()">Compare Bases</button>
+
+<div class="results">
+
+    <table>
+
+        <thead>
+            <tr>
+                <th>Base</th>
+                <th>Vehicle 1</th>
+                <th>Vehicle 2</th>
+            </tr>
+        </thead>
+
+        <tbody id="resultsBody">
+        </tbody>
+
+    </table>
+
+</div>
+
+<script>
+
+function extractBase(fullLine){
+
+    const parts = fullLine.split("-");
+
+    // prefix-base-suffix
+    if(parts.length >= 3){
+        return parts[1].trim();
+    }
+
+    // base-suffix
+    if(parts.length === 2){
+        return parts[0].trim();
+    }
+
+    // base only
+    return fullLine.trim();
+}
+
+function parseVehicleData(text){
+
+    const lines = text
+        .split("\n")
+        .map(line => line.trim())
+        .filter(line => line !== "");
+
+    const uniqueBases = new Map();
+
+    lines.forEach(fullLine => {
+
+        const base = extractBase(fullLine);
+
+        // Ignore duplicates
+        if(!uniqueBases.has(base)){
+            uniqueBases.set(base, {
+                full: fullLine,
+                base: base
+            });
+        }
+
+    });
+
+    return Array.from(uniqueBases.values());
+
+}
+
+function compareVehicles(){
+
+    const vehicle1Text = document.getElementById("vehicle1").value;
+    const vehicle2Text = document.getElementById("vehicle2").value;
+
+    const vehicle1 = parseVehicleData(vehicle1Text);
+    const vehicle2 = parseVehicleData(vehicle2Text);
+
+    const resultsBody = document.getElementById("resultsBody");
+
+    resultsBody.innerHTML = "";
+
+    const usedVehicle2Indexes = new Set();
+
+    // Compare Vehicle 1 against Vehicle 2
+
+    vehicle1.forEach(item1 => {
+
+        let matchedItem = null;
+        let matchedIndex = -1;
+
+        for(let i = 0; i < vehicle2.length; i++){
+
+            if(usedVehicle2Indexes.has(i)){
+                continue;
+            }
+
+            if(item1.base === vehicle2[i].base){
+
+                matchedItem = vehicle2[i];
+                matchedIndex = i;
+
+                break;
+            }
+
+        }
+
+        const row = document.createElement("tr");
+
+        if(matchedItem){
+
+            usedVehicle2Indexes.add(matchedIndex);
+
+            row.className = "match";
+
+            row.innerHTML = `
+                <td>${item1.base}</td>
+                <td>${item1.full}</td>
+                <td>${matchedItem.full}</td>
+            `;
+
+        }
+        else{
+
+            row.className = "nomatch";
+
+            row.innerHTML = `
+                <td>${item1.base}</td>
+                <td>${item1.full}</td>
+                <td class="empty">No Match</td>
+            `;
+
+        }
+
+        resultsBody.appendChild(row);
+
+    });
+
+    // Remaining unmatched Vehicle 2 entries
+
+    vehicle2.forEach((item2, index) => {
+
+        if(!usedVehicle2Indexes.has(index)){
+
+            const row = document.createElement("tr");
+
+            row.className = "nomatch";
+
+            row.innerHTML = `
+                <td>${item2.base}</td>
+                <td class="empty">No Match</td>
+                <td>${item2.full}</td>
+            `;
+
+            resultsBody.appendChild(row);
+
+        }
+
+    });
+
+}
+
+</script>
+
+</body>
+</html>
